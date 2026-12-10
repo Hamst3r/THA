@@ -1,118 +1,189 @@
-var audio;
-var playlist;
 
-index    = 0;
-paused   = true;
-shuffle  = false;
-duration = 0;
-loaded   = false;
+let audio;
+let playlist;
+let currentIndex = 0;
+let paused = true;
+let isShuffled = false;
+let duration = 0;
+let loaded = false;
 
-String.prototype.toMMSS = function () {
-    var sec_num = parseInt(this, 10); // don't forget the second param
-    var hours   = Math.floor(sec_num / 3600);
-    var minutes = Math.floor((sec_num - (hours * 3600)) / 60);
-    var seconds = sec_num - (hours * 3600) - (minutes * 60);
+function toMMSS(seconds) {
+    const sec = parseInt(seconds, 10) || 0;
+    const hours = Math.floor(sec / 3600);
+    const minutes = Math.floor((sec - hours * 3600) / 60);
+    const remainingSeconds = sec - hours * 3600 - minutes * 60;
 
-    if (hours   < 10) {hours   = "0"+hours;}
-    if (minutes < 10) {minutes = "0"+minutes;}
-    if (seconds < 10) {seconds = "0"+seconds;}
-    return minutes+':'+seconds;
+    return String(minutes).padStart(2, '0') + ':' +
+           String(remainingSeconds).padStart(2, '0');
 }
 
 class radio {
     static init() {
+        const radioElement = document.querySelector('#radio');
+
+        if (!radioElement) return;
+
         // Unhide radio
-        $('#radio').css("display", "block");
+        radioElement.style.display = 'block';
 
-        // Set init variables
-        audio       = $('#radio-audio')[0];
-        playlist    = $('#playlist ol').find('li .select');
+        // Set initial variables
+        audio = document.querySelector('#radio-audio');
+        playlist = document.querySelectorAll('#playlist ol li .select');
 
-        // Callbacks
-        $('#playlist ol').find('li .select').click(function(e) {
-            e.preventDefault();
-            radio.select($(this), radio.listen);
+        if (!audio || !playlist.length) return;
+
+        // Playlist selection
+        playlist.forEach(track => {
+            track.addEventListener('click', event => {
+                event.preventDefault();
+                radio.select(track, radio.listen);
+            });
         });
-        $('#radio-controls-prev').click(radio.prev);
-        $('#radio-controls-play').click(radio.play);
-        $('#radio-controls-shuffle').click(radio.shuffle);
-        $('#radio-controls-next').click(radio.next);
-        $('#radio-seek').click(radio.seek);
 
+        // Radio controls
+        document.querySelector('#radio-controls-prev')
+            ?.addEventListener('click', radio.prev);
+
+        document.querySelector('#radio-controls-play')
+            ?.addEventListener('click', radio.play);
+
+        document.querySelector('#radio-controls-shuffle')
+            ?.addEventListener('click', radio.shuffle);
+
+        document.querySelector('#radio-controls-next')
+            ?.addEventListener('click', radio.next);
+
+        document.querySelector('#radio-seek')
+            ?.addEventListener('click', radio.seek);
+
+        // Audio callbacks
         audio.addEventListener('loadedmetadata', radio.meta);
         audio.addEventListener('timeupdate', radio.think);
         audio.addEventListener('ended', radio.end);
-                
-        // Turn volume down
-        audio.volume    = 1;
 
-        // Select first song
-        radio.select($(playlist[0]));
+        // Set volume
+        audio.volume = 1;
 
+        // Select first song (don't autoplay)
+        radio.select(playlist[0]);
     }
-    static select(track, callback=undefined) {
-        radio.setInfo(track);
-        index = $(track).parent().index();
-        $('#playlist').animate({
-            scrollTop: $(track).parent().offset().top - $('#playlist ol').offset().top
-        }, 250);
 
-        // TODO: Remove the hamsteralliance.com prefix
-        audio.src   = $(track).attr('href');
+    static select(track, callback = undefined) {
+        if (!track) return;
+
+        radio.setInfo(track);
+
+        currentIndex = Array.from(playlist).indexOf(track);
+
+        // Scroll playlist to selected track
+        const container = document.querySelector('#playlist');
+        const list = document.querySelector('#playlist ol');
+        const item = track.parentElement;
+
+        if (container && list && item) {
+            const containerRect = list.getBoundingClientRect();
+            const itemRect = item.getBoundingClientRect();
+
+            container.scrollTo({
+                top: container.scrollTop + itemRect.top - containerRect.top,
+                behavior: 'smooth'
+            });
+        }
+
+        // Load selected track
+        audio.src = track.getAttribute('href');
         audio.load();
-        if (callback != undefined) {
+
+        if (callback !== undefined) {
             callback();
         }
     }
+
     static setInfo(track) {
-        $(playlist.eq(index).parent().find('.indicator'))
-            .removeClass('icon-listen');
-        $(track).find('.indicator').addClass('icon-listen');
-        $('#radio-current-time').text('...');
-        $('#radio-total-time').text('...');
+        // Remove previous selected indicator
+        document.querySelectorAll('#playlist .indicator')
+            .forEach(indicator => {
+                indicator.classList.remove('icon-listen');
+            });
+
+        // Set new selected indicator
+        track.querySelector('.indicator')
+            ?.classList.add('icon-listen');
+
+        // Reset time displays
+        const currentTime = document.querySelector('#radio-current-time');
+        const totalTime = document.querySelector('#radio-total-time');
+
+        if (currentTime) currentTime.textContent = '...';
+        if (totalTime) totalTime.textContent = '...';
     }
+
     static listen() {
         audio.play();
         paused = false;
-        $('#radio-controls-play').removeClass('icon-play').addClass('icon-pause');
+
+        const button = document.querySelector('#radio-controls-play');
+        button?.classList.remove('icon-play');
+        button?.classList.add('icon-pause');
     }
+
     static play() {
+        const button = document.querySelector('#radio-controls-play');
+
         if (paused) {
             paused = false;
             audio.play();
-            $('#radio-controls-play').removeClass('icon-play').addClass('icon-pause');
+
+            button?.classList.remove('icon-play');
+            button?.classList.add('icon-pause');
         } else {
             paused = true;
             audio.pause();
-            $('#radio-controls-play').removeClass('icon-pause').addClass('icon-play');
+
+            button?.classList.remove('icon-pause');
+            button?.classList.add('icon-play');
         }
     }
+
     static shuffle() {
-        if (shuffle) {
-            shuffle = false;
-            $('#radio-controls-shuffle').removeClass('icon-order').addClass('icon-shuffle');
+        isShuffled = !isShuffled;
+
+        const button = document.querySelector('#radio-controls-shuffle');
+
+        if (isShuffled) {
+            button?.classList.remove('icon-shuffle');
+            button?.classList.add('icon-order');
         } else {
-            shuffle = true;
-            $('#radio-controls-shuffle').removeClass('icon-shuffle').addClass('icon-order');
+            button?.classList.remove('icon-order');
+            button?.classList.add('icon-shuffle');
         }
     }
+
     static shift(direction) {
-        if (index + direction < 0) {
+        const newIndex = currentIndex + direction;
+
+        if (newIndex < 0) {
             radio.select(playlist[playlist.length - 1], radio.listen);
             return;
         }
-        if (index + direction > playlist.length - 1) {
+
+        if (newIndex >= playlist.length) {
             radio.select(playlist[0], radio.listen);
             return;
         }
-        radio.select(playlist[index + direction], radio.listen);
+
+        radio.select(playlist[newIndex], radio.listen);
+    }
+
+    static randomTrack() {
+        const randomIndex = Math.floor(Math.random() * playlist.length);
+        radio.select(playlist[randomIndex], radio.listen);
     }
 
     static prev() {
         if (audio.currentTime < 3) {
-            if (shuffle) {
-                var target = $('#playlist ol').find('li').eq(Math.floor(Math.random() * playlist.length ) + 1).find('.select');
-                radio.select(target, radio.listen);
+            if (isShuffled) {
+                radio.randomTrack();
             } else {
                 radio.shift(-1);
             }
@@ -122,69 +193,121 @@ class radio {
     }
 
     static next() {
-        if (shuffle) {
-            var target = $('#playlist ol').find('li').eq(Math.floor(Math.random() * playlist.length ) + 1).find('.select');
-            radio.select(target, radio.listen);
+        if (isShuffled) {
+            radio.randomTrack();
         } else {
             radio.shift(1);
         }
     }
-    
-    static seek(e) {
-        if (!loaded) {
-            return;
-        }
-        var zero    = $('#radio-seek').offset().left;
-        var pos     = e.pageX;
-        var diff    = pos - zero;
-        var total   = $('#radio-seek').width();
 
-        audio.currentTime = Math.floor(diff / total * duration);
-        $('#radio-seek-current').width(audio.currentTime / duration * total);
+    static seek(event) {
+        if (!loaded || !duration) return;
+
+        const seekBar = document.querySelector('#radio-seek');
+        const rect = seekBar.getBoundingClientRect();
+
+        const position = Math.max(0, Math.min(1,
+            (event.clientX - rect.left) / rect.width
+        ));
+
+        audio.currentTime = position * duration;
+
+        const progress = document.querySelector('#radio-seek-current');
+
+        if (progress) {
+            progress.style.width = (position * 100) + '%';
+        }
     }
 
     static meta() {
         duration = audio.duration;
-        loaded   = true;
-        Math.floor(duration);
-        $('#radio-total-time').text(duration.toString().toMMSS());
+        loaded = true;
+
+        const totalTime = document.querySelector('#radio-total-time');
+
+        if (totalTime) {
+            totalTime.textContent = toMMSS(duration);
+        }
     }
-    
+
     static end() {
         radio.next();
     }
 
-    static think(e) {
-        $('#radio-current-time').text(audio.currentTime.toString().toMMSS());
-        $('#radio-seek-current').width(audio.currentTime / duration *
-        ($('#radio-seek').width()));
+    static think() {
+        const currentTime = document.querySelector('#radio-current-time');
+        const progress = document.querySelector('#radio-seek-current');
+        const seekBar = document.querySelector('#radio-seek');
+
+        if (currentTime) {
+            currentTime.textContent = toMMSS(audio.currentTime);
+        }
+
+        if (progress && seekBar && duration) {
+            progress.style.width =
+                (audio.currentTime / duration * 100) + '%';
+        }
     }
 }
 
-$(document).ready(function() {
+// Initialize everything once the document is ready
+function initializeSite() {
     radio.init();
-    $('#panel-links .other-links').find('li a').hover(function() {
-        $('.other-links-promo').text($(this).data('desc'));
-    }, function() {
-        $('.other-links-promo').text('Follow me around the internet.');
+
+    // Link hover descriptions
+    document.querySelectorAll('#panel-links .other-links li a')
+        .forEach(link => {
+            link.addEventListener('mouseenter', () => {
+                const promo = document.querySelector('.other-links-promo');
+
+                if (promo) {
+                    promo.textContent = link.dataset.desc || '';
+                }
+            });
+
+            link.addEventListener('mouseleave', () => {
+                const promo = document.querySelector('.other-links-promo');
+
+                if (promo) {
+                    promo.textContent = 'Follow me around the internet.';
+                }
+            });
+        });
+
+    // Download section expanders
+    document.querySelectorAll('.expand').forEach(expander => {
+        expander.classList.add('inactive');
     });
 
-    $('.expand').addClass('inactive');
-    $('.dl-section').hide();
-    $('.expand').on("click", (event) => {
-        let parent = $(event.target).closest('.dl-area');
-        let section = parent.find('.dl-section');
-        let expander = $(event.target);
-        section.toggle();
-        if (section.css('display') == 'none')
-        {
-            expander.removeClass('active');
-            expander.addClass('inactive');
-        }
-        else
-        {
-            expander.removeClass('inactive');
-            expander.addClass('active');
-        }
+    document.querySelectorAll('.dl-section').forEach(section => {
+        section.style.display = 'none';
     });
-});
+
+    document.querySelectorAll('.expand').forEach(expander => {
+        expander.addEventListener('click', event => {
+            const button = event.target.closest('.expand');
+            const parent = button?.closest('.dl-area');
+
+            if (!parent) return;
+
+            const sections = parent.querySelectorAll('.dl-section');
+
+            const isOpening = Array.from(sections).some(section =>
+                getComputedStyle(section).display === 'none'
+            );
+
+            sections.forEach(section => {
+                section.style.display = isOpening ? '' : 'none';
+            });
+
+            button.classList.toggle('active', isOpening);
+            button.classList.toggle('inactive', !isOpening);
+        });
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeSite);
+} else {
+    initializeSite();
+}
