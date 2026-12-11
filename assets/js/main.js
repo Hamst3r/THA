@@ -254,26 +254,25 @@ class radio {
 function initializeSite() {
     radio.init();
 
-    // Link hover descriptions
+// Link hover descriptions
+const promos = document.querySelectorAll('.other-links-promo');
+
+const promo = Array.from(promos).find(el =>
+    getComputedStyle(el).display !== 'none'
+);
+
+if (promo) {
     document.querySelectorAll('#panel-links .other-links li a')
         .forEach(link => {
             link.addEventListener('mouseenter', () => {
-                const promo = document.querySelector('.other-links-promo');
-
-                if (promo) {
-                    promo.textContent = link.dataset.desc || '';
-                }
+                promo.textContent = link.dataset.desc || '';
             });
 
             link.addEventListener('mouseleave', () => {
-                const promo = document.querySelector('.other-links-promo');
-
-                if (promo) {
-                    promo.textContent = 'Follow me around the internet.';
-                }
+                promo.textContent = 'Follow me around the internet.';
             });
         });
-
+}
     // Download section expanders
     document.querySelectorAll('.expand').forEach(expander => {
         expander.classList.add('inactive');
