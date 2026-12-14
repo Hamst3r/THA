@@ -77,19 +77,23 @@ class radio {
 
         // Scroll playlist to selected track
         const container = document.querySelector('#playlist');
-        const list = document.querySelector('#playlist ol');
-        const item = track.parentElement;
+        const item = track.closest('li');
 
-        if (container && list && item) {
-            const containerRect = list.getBoundingClientRect();
+        if (container && item) {
+            const containerRect = container.getBoundingClientRect();
             const itemRect = item.getBoundingClientRect();
 
-            container.scrollTo({
-                top: container.scrollTop + itemRect.top - containerRect.top,
-                behavior: 'smooth'
-            });
-        }
+            const scrollPosition =
+                container.scrollTop +
+                (itemRect.top - containerRect.top) -
+                (container.clientHeight / 2) +
+                (itemRect.height / 2);
 
+            container.scrollTo({
+                top: scrollPosition,
+                behavior: 'smooth'
+        });
+}
         // Load selected track
         audio.src = track.getAttribute('href');
         audio.load();
