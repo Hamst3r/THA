@@ -85,9 +85,9 @@ class radio {
 
             const scrollPosition =
                 container.scrollTop +
-                (itemRect.top - containerRect.top) -
-                (container.clientHeight / 2) +
-                (itemRect.height / 2);
+                (itemRect.top - containerRect.top) - 25;
+//                (container.clientHeight / 2) +
+//                (itemRect.height / 2);
 
             container.scrollTo({
                 top: scrollPosition,
