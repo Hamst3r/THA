@@ -37,6 +37,14 @@ body {
 
 }
 
+.links-page {
+    box-sizing:border-box;
+    padding:2rem;
+    @include media-range($media-m, max) {
+        padding:1rem;
+    }
+}
+
 /* Typography */
 
 p:last-child {
